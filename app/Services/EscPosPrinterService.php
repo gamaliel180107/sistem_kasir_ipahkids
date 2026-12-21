@@ -166,13 +166,17 @@ class EscPosPrinterService
 
     public function buildReadablePreview(array $transaction): string
     {
+        $number = $transaction['no_struk'];
+        if (str_starts_with($number, 'DEMO-')) {
+            $number = 'DM-' . strtoupper(substr($number, -8));
+        }
         $storeName = $this->config['store_name'] ?? 'TOKO PAKAIAN IPAH KIDS';
         $lines = [
             $this->centerText($storeName),
             $this->centerText($this->config['store_address'] ?? ''),
             $this->centerText($this->config['store_phone'] ?? ''),
             str_repeat('-', self::LINE_WIDTH),
-            'No   : ' . $transaction['no_struk'],
+            'No   : ' . $number,
             'Tgl  : ' . $transaction['waktu_transaksi'],
             'Kasir: ' . ($transaction['nama_kasir'] ?? '-'),
         ];
