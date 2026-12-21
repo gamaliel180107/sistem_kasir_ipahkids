@@ -29,6 +29,7 @@ try {
         }
     }
 
+    Database::ensurePaymentColumns($db);
     if ((int) $db->query('SELECT COUNT(*) FROM pengguna')->fetchColumn() === 0) {
         $passwords = [getenv('IPAH_OWNER_PASSWORD'), getenv('IPAH_CASHIER_PASSWORD')];
         if (strlen((string) $passwords[0]) < 12 || strlen((string) $passwords[1]) < 12 || $passwords[0] === $passwords[1]) {

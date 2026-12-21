@@ -55,7 +55,7 @@ class TransactionService
         }
 
         if ($demoReceipt !== null && (getenv('IPAH_QRIS_DEMO') !== '1'
-            || $metodePembayaran !== 'QRIS' || !preg_match('/\ADEMO-[0-9a-f]{32}\z/', $demoReceipt))) {
+            || $metodePembayaran !== 'QRIS' || !preg_match('/\ADEMO-(?:[0-9a-f]{24}|[0-9a-f]{32})\z/', $demoReceipt))) {
             throw new InvalidArgumentException('Referensi transaksi demo tidak valid.');
         }
 
@@ -92,6 +92,16 @@ class TransactionService
             $totalHarga = 0.0;
             $resolvedItems = [];
             $now = date('Y-m-d H:i:s');
+            if ($demoReceipt !== null) {
+                $clock = Database::driver() === 'mysql' ? 'UNIX_TIMESTAMP()' : "CAST(strftime('%s', 'now') AS INTEGER)";
+                $claim = $pdo->prepare("UPDATE transaksi SET payment_status = 'PAID', paid_at = ?
+                    WHERE no_struk = ? AND id_pengguna = ? AND payment_status = 'PENDING'
+                    AND EXISTS (SELECT 1 FROM qris_demo WHERE token = ? AND expires > $clock)");
+                $claim->execute([$now, $demoReceipt, $idPengguna, substr($demoReceipt, 5)]);
+                if ($claim->rowCount() !== 1) {
+                    throw new InvalidArgumentException('Tagihan sudah dibayar atau kedaluwarsa.');
+                }
+            }
 
             $selectStmt = $pdo->prepare('SELECT kode_barcode, nama_barang, harga_jual, harga_modal, stok FROM barang WHERE kode_barcode = ? AND aktif = 1 LIMIT 1');
             $decrementStmt = $pdo->prepare(
@@ -150,25 +160,24 @@ class TransactionService
             $kembalian = round($nominalBayar - $totalHarga, 2);
             $noStruk = $demoReceipt ?? $this->generateNoStruk($jenisInput);
 
-            $insertTrx = $pdo->prepare(
-                'INSERT INTO transaksi
-                 (no_struk, id_pengguna, waktu_transaksi, total_harga, nominal_bayar, kembalian, jenis_input, no_nota_manual, status_transaksi, metode_pembayaran, total_awal, alasan_ubah_total)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            $insertTrx->execute([
-                $noStruk,
-                $idPengguna,
-                $waktuTransaksi,
-                $totalHarga,
-                $nominalBayar,
-                $kembalian,
-                $jenisInput,
-                $noNotaManual,
-                'SELESAI',
-                $metodePembayaran,
-                $adjustmentReason !== null ? $totalAwal : null,
-                $adjustmentReason,
-            ]);
+            $original = $adjustmentReason !== null ? $totalAwal : null;
+            if ($demoReceipt === null) {
+                $insertTrx = $pdo->prepare(
+                    'INSERT INTO transaksi
+                     (no_struk, id_pengguna, waktu_transaksi, total_harga, nominal_bayar, kembalian, jenis_input,
+                      no_nota_manual, status_transaksi, metode_pembayaran, total_awal, alasan_ubah_total,
+                      payment_method, payment_status, paid_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                );
+                $insertTrx->execute([
+                    $noStruk, $idPengguna, $waktuTransaksi, $totalHarga, $nominalBayar, $kembalian, $jenisInput,
+                    $noNotaManual, 'SELESAI', $metodePembayaran, $original, $adjustmentReason,
+                    $metodePembayaran === 'TUNAI' ? 'CASH' : $metodePembayaran, 'PAID', $now,
+                ]);
+            } else {
+                $updateTrx = $pdo->prepare('UPDATE transaksi SET waktu_transaksi = ?, total_awal = ?, alasan_ubah_total = ? WHERE no_struk = ?');
+                $updateTrx->execute([$waktuTransaksi, $original, $adjustmentReason, $noStruk]);
+            }
 
             $insertDetail = $pdo->prepare(
                 'INSERT INTO detail_transaksi (no_struk, kode_barcode, jumlah_beli, harga_satuan, subtotal, modal_satuan)
@@ -258,7 +267,7 @@ class TransactionService
 
             $now = date('Y-m-d H:i:s');
             $updateTrx = $pdo->prepare(
-                "UPDATE transaksi SET status_transaksi = 'DIBATALKAN', catatan_koreksi = ? WHERE no_struk = ? AND status_transaksi = 'SELESAI'"
+                "UPDATE transaksi SET status_transaksi = 'DIBATALKAN', catatan_koreksi = ? WHERE no_struk = ? AND status_transaksi = 'SELESAI' AND payment_status = 'PAID'"
             );
             $updateTrx->execute([$alasan, $noStruk]);
             if ($updateTrx->rowCount() !== 1) {

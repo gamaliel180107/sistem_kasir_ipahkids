@@ -324,7 +324,10 @@
       </div>
       <div id="qris-panel" class="form-group" hidden>
         <?php if ($isQrisDemo): ?>
-          <p><strong>QRIS Simulasi</strong> · Jumlah <strong id="qris-amount">Rp 0</strong></p>
+          <p><img src="/assets/images/qris-logo.svg" alt="QRIS" width="65" height="25"
+            style="vertical-align:middle; background:#fff; border-radius:4px; padding:3px;">
+            <strong>Ipah Kids · Simulasi</strong></p>
+          <p>Total tagihan <strong id="qris-amount">Rp 0</strong> <span id="demo-qris-countdown" hidden></span></p>
           <p>Setelah QR dibuat, pindai dengan kamera HP.</p>
           <img id="demo-qris-image" alt="QR untuk membuka halaman pembayaran simulasi" width="200" height="200" hidden>
           <p id="demo-qris-status" role="status"></p>
@@ -879,8 +882,7 @@ function addCash(amount) {
 function renderDemoQr(token) {
   const status = document.getElementById('demo-qris-status');
   const image = document.getElementById('demo-qris-image');
-  const url = new URL('/qris-bayar', DEMO_ORIGIN || window.location.origin);
-  url.searchParams.set('kode', token);
+  const url = new URL('/simulasi-bayar/' + encodeURIComponent(token), DEMO_ORIGIN || window.location.origin);
   const qr = qrcode(0, 'M');
   qr.addData(url.href);
   qr.make();
@@ -889,34 +891,49 @@ function renderDemoQr(token) {
   status.textContent = 'Menunggu konfirmasi di HP…';
 }
 
-async function waitForDemoPayment(token) {
+async function waitForDemoPayment(token, expiresAt = null) {
   const status = document.getElementById('demo-qris-status');
   const button = document.getElementById('btn-checkout');
-  const locked = document.querySelectorAll('.pos-search, .pos-cart-card, .pos-payment-choices');
+  const locked = document.querySelectorAll('.pos-search, .pos-cart-card, .pos-payment-choices, #total-adjustment');
+  const countdown = document.getElementById('demo-qris-countdown');
+  const updateCountdown = () => {
+    if (!expiresAt) return;
+    const seconds = Math.max(0, expiresAt - Math.floor(Date.now() / 1000));
+    countdown.hidden = false;
+    countdown.textContent = ' · ' + String(Math.floor(seconds / 60)).padStart(2, '0')
+      + ':' + String(seconds % 60).padStart(2, '0');
+    if (seconds === 0) document.getElementById('demo-qris-image').hidden = true;
+  };
   renderDemoQr(token);
   locked.forEach(element => element.inert = true);
   button.disabled = true;
+  updateCountdown();
+  const timer = setInterval(updateCountdown, 1000);
 
   for (;;) {
     try {
-      const response = await fetch('/api/pos/qris-demo?kode=' + encodeURIComponent(token), { cache: 'no-store' });
+      const response = await fetch('/api/transaksi/' + encodeURIComponent(token) + '/status', { cache: 'no-store' });
       if ([401, 403, 404].includes(response.status) || response.redirected) {
         status.textContent = 'Sesi konfirmasi berakhir. Periksa laporan demo sebelum membuat QR baru.';
         break;
       }
       if (!response.ok) throw new Error('Status belum tersedia.');
       const result = await response.json();
-      if (result.status === 'pending') document.getElementById('qris-amount').textContent = formatRp(result.amount);
-      if (result.status === 'paid') {
+      expiresAt = result.expires_at;
+      updateCountdown();
+      if (result.status === 'PENDING') document.getElementById('qris-amount').textContent = formatRp(result.amount);
+      if (result.status === 'PAID') {
+        clearInterval(timer);
+        countdown.hidden = true;
         sessionStorage.removeItem('ipah-demo-qris');
         document.getElementById('demo-qris-image').hidden = true;
-        status.textContent = '✓ Lunas (Simulasi)';
+        status.textContent = '✓ Pembayaran berhasil (Simulasi)';
         status.className = 'alert alert-success';
         await new Promise(resolve => setTimeout(resolve, 900));
         window.location.replace(result.receipt);
         return;
       }
-      if (result.status === 'expired') {
+      if (result.status === 'EXPIRED') {
         status.textContent = 'QR kedaluwarsa. Buat kode baru bila diperlukan.';
         break;
       }
@@ -924,9 +941,11 @@ async function waitForDemoPayment(token) {
     } catch (error) {
       status.textContent = 'Koneksi terputus. Status akan diperiksa kembali.';
     }
-    await new Promise(resolve => setTimeout(resolve, 2500));
+    await new Promise(resolve => setTimeout(resolve, 2000));
   }
 
+  clearInterval(timer);
+  countdown.hidden = true;
   sessionStorage.removeItem('ipah-demo-qris');
   document.getElementById('demo-qris-image').hidden = true;
   locked.forEach(element => element.inert = false);
@@ -1021,7 +1040,7 @@ async function submitCheckout() {
       }
       sessionStorage.setItem('ipah-demo-qris', result.token);
       workflow.inert = false;
-      await waitForDemoPayment(result.token);
+      await waitForDemoPayment(result.token, result.expires_at);
       return;
     }
 

@@ -15,7 +15,7 @@ class Transaction
             'SELECT t.*, p.nama_lengkap AS nama_kasir, p.username AS username_kasir
              FROM transaksi t
              JOIN pengguna p ON p.id_pengguna = t.id_pengguna
-             WHERE t.no_struk = ? LIMIT 1'
+             WHERE t.no_struk = ? AND t.payment_status = \'PAID\' LIMIT 1'
         );
         $stmt->execute([$noStruk]);
         $trx = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -42,7 +42,7 @@ class Transaction
         $sql = 'SELECT t.*, p.nama_lengkap AS nama_kasir
                 FROM transaksi t
                 JOIN pengguna p ON p.id_pengguna = t.id_pengguna
-                WHERE t.waktu_transaksi >= ? AND t.waktu_transaksi <= ?';
+                WHERE t.waktu_transaksi >= ? AND t.waktu_transaksi <= ? AND t.payment_status = \'PAID\'';
         $params = [$startDate . ' 00:00:00', $endDate . ' 23:59:59'];
 
         if (!$includeCancelled) {
@@ -93,7 +93,7 @@ class Transaction
                     COALESCE(SUM(CASE WHEN jenis_input = 'DARURAT' THEN total_harga ELSE 0 END), 0) AS pendapatan_darurat,
                     COALESCE(SUM(CASE WHEN jenis_input = 'DARURAT' THEN 1 ELSE 0 END), 0) AS jumlah_darurat
                 FROM transaksi
-                WHERE status_transaksi = 'SELESAI'
+                WHERE status_transaksi = 'SELESAI' AND payment_status = 'PAID'
                   AND waktu_transaksi >= ? AND waktu_transaksi <= ?";
         $params = [$startDate . ' 00:00:00', $endDate . ' 23:59:59'];
 

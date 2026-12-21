@@ -11,17 +11,18 @@
     <section class="card" style="text-align:center;">
       <img src="/assets/images/ipah-kids-login.jpeg" alt="Ipah Kids" width="64" height="64" style="border-radius:50%;">
       <h1 style="margin:.5rem 0;">Ipah Kids</h1>
-      <p>QRIS Simulasi · Demo tanpa uang sungguhan</p>
+      <p>TOTAL PEMBAYARAN</p>
+      <p style="overflow-wrap:anywhere;">Kode transaksi <strong><?= htmlspecialchars($reference) ?></strong></p>
       <p style="font-size:1.5rem;"><strong>Rp <?= number_format((float) $amount, 0, ',', '.') ?></strong></p>
       <?php if ($paid): ?>
-        <p class="alert alert-success">✓ Lunas (Simulasi). Struk akan tampil di layar kasir.</p>
+        <p class="alert alert-success">✓ TELAH SUKSES</p>
       <?php elseif ($expired): ?>
         <p class="alert alert-warning">Kode kedaluwarsa. Minta kasir membuat QR baru.</p>
       <?php else: ?>
         <?php if ($error): ?><p class="alert alert-error"><?= htmlspecialchars($error) ?></p><?php endif; ?>
-        <form method="post" action="/qris-bayar?kode=<?= rawurlencode($token) ?>">
+        <form method="post" action="/simulasi-bayar/<?= rawurlencode($token) ?>">
           <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf) ?>">
-          <button class="btn btn-success btn-block" type="submit">Konfirmasi Bayar (Simulasi)</button>
+          <button class="btn btn-success btn-block" type="submit">BAYAR SEKARANG</button>
         </form>
       <?php endif; ?>
     </section>

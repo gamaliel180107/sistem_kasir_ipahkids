@@ -68,6 +68,7 @@ class Database
                 self::ensureColumn(self::$pdo, 'barang', 'harga_modal', 'REAL NULL CHECK (harga_modal >= 0)');
                 self::ensureColumn(self::$pdo, 'barang', 'aktif',
                     'INTEGER NOT NULL DEFAULT 1 CHECK (aktif IN (0, 1))');
+                self::ensurePaymentColumns(self::$pdo);
             }
         } catch (PDOException $e) {
             throw new RuntimeException('Koneksi database gagal: ' . $e->getMessage(), 0, $e);
@@ -154,6 +155,30 @@ class Database
         } finally {
             $pdo->exec('PRAGMA foreign_keys = ON');
         }
+    }
+
+    public static function ensurePaymentColumns(PDO $pdo): void
+    {
+        $columns = [
+            'payment_method' => 'VARCHAR(8) NULL',
+            'payment_status' => "VARCHAR(8) NOT NULL DEFAULT 'PAID'",
+            'paid_at' => 'DATETIME NULL',
+        ];
+        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
+            $existing = $pdo->query('SHOW COLUMNS FROM transaksi')->fetchAll(PDO::FETCH_COLUMN);
+            foreach (array_diff_key($columns, array_flip($existing)) as $name => $definition) {
+                $pdo->exec("ALTER TABLE transaksi ADD COLUMN $name $definition");
+            }
+        } else {
+            foreach ($columns as $name => $definition) {
+                self::ensureColumn($pdo, 'transaksi', $name, $definition);
+            }
+        }
+        if (!$pdo->query('SELECT 1 FROM transaksi WHERE payment_method IS NULL LIMIT 1')->fetchColumn()) {
+            return;
+        }
+        $pdo->exec("UPDATE transaksi SET payment_method = CASE WHEN metode_pembayaran = 'TUNAI'
+            THEN 'CASH' ELSE metode_pembayaran END, paid_at = waktu_transaksi WHERE payment_method IS NULL");
     }
 
     private static function tableExists(PDO $pdo, string $table): bool

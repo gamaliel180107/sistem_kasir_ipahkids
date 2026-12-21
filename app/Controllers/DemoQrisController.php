@@ -7,14 +7,13 @@ use App\Core\Database;
 use App\Core\Response;
 use App\Core\Session;
 use App\Models\Product;
-use App\Models\Transaction;
 use App\Services\TransactionService;
 use InvalidArgumentException;
 use PDO;
 
 final class DemoQrisController
 {
-    private const EXPIRY_SECONDS = 900;
+    private const EXPIRY_SECONDS = 300;
 
     private function database(): PDO
     {
@@ -75,18 +74,44 @@ final class DemoQrisController
             return;
         }
 
-        $token = bin2hex(random_bytes(16));
-        $insert = $this->database()->prepare('INSERT INTO qris_demo (token, id_pengguna, items, amount, expires) VALUES (?, ?, ?, ?, ?)');
-        $insert->execute([$token, Session::user()['id_pengguna'], json_encode(['items' => $snapshot, 'adjustment' => $adjustment], JSON_THROW_ON_ERROR), (int) $total, time() + self::EXPIRY_SECONDS]);
-        Response::json(['token' => $token]);
+        $token = bin2hex(random_bytes(12));
+        $expires = time() + self::EXPIRY_SECONDS;
+        $userId = (int) Session::user()['id_pengguna'];
+        $db = $this->database();
+        $db->beginTransaction();
+        try {
+            $insert = $db->prepare('INSERT INTO transaksi
+                (no_struk, id_pengguna, waktu_transaksi, total_harga, nominal_bayar, kembalian,
+                 metode_pembayaran, payment_method, payment_status)
+                VALUES (?, ?, ?, ?, ?, 0, \'QRIS\', \'QRIS\', \'PENDING\')');
+            // nominal_bayar memenuhi batas skema lama; pengakuan pembayaran memakai payment_status.
+            $insert->execute([$this->reference($token), $userId, date('Y-m-d H:i:s'), $total, $total]);
+            $insert = $db->prepare('INSERT INTO qris_demo (token, id_pengguna, items, amount, expires) VALUES (?, ?, ?, ?, ?)');
+            $insert->execute([$token, $userId, json_encode(['items' => $snapshot, 'adjustment' => $adjustment], JSON_THROW_ON_ERROR), (int) $total, $expires]);
+            $db->commit();
+        } catch (\Throwable $error) {
+            $db->rollBack();
+            throw $error;
+        }
+        Response::json(['token' => $token, 'expires_at' => $expires]);
     }
 
     private function find(string $token): ?array
     {
-        if (!preg_match('/\A[0-9a-f]{32}\z/', $token)) return null;
-        $query = $this->database()->prepare('SELECT * FROM qris_demo WHERE token = ?');
-        $query->execute([$token]);
-        return $query->fetch(PDO::FETCH_ASSOC) ?: null;
+        if (!preg_match('/\A(?:[0-9a-f]{24}|[0-9a-f]{32})\z/', $token)) return null;
+        $db = $this->database();
+        $query = $db->prepare('SELECT q.*, t.payment_status FROM qris_demo q
+            JOIN transaksi t ON t.no_struk = ? AND t.id_pengguna = q.id_pengguna WHERE q.token = ?');
+        $args = [$this->reference($token), $token];
+        $query->execute($args);
+        $payment = $query->fetch(PDO::FETCH_ASSOC);
+        if ($payment && $payment['payment_status'] === 'PENDING' && (int) $payment['expires'] <= time()) {
+            $expire = $db->prepare("UPDATE transaksi SET payment_status = 'EXPIRED' WHERE no_struk = ? AND payment_status = 'PENDING'");
+            $expire->execute([$args[0]]);
+            $query->execute($args);
+            $payment = $query->fetch(PDO::FETCH_ASSOC);
+        }
+        return $payment ?: null;
     }
 
     private function reference(string $token): string
@@ -94,29 +119,30 @@ final class DemoQrisController
         return 'DEMO-' . $token;
     }
 
-    public function status(): void
+    public function status(?string $code = null): void
     {
         header('Cache-Control: no-store');
-        $token = (string) ($_GET['kode'] ?? '');
+        $token = $code ?? (string) ($_GET['kode'] ?? '');
         $payment = $this->find($token);
         if (!$payment || (int) $payment['id_pengguna'] !== (int) Session::user()['id_pengguna']) {
             Response::json(['message' => 'QR simulasi tidak ditemukan.'], 404);
             return;
         }
 
-        $receipt = Transaction::findWithDetails($this->reference($token));
-        if ($receipt) {
-            Response::json(['status' => 'paid', 'receipt' => '/pos/receipt?no_struk=' . rawurlencode($receipt['no_struk'])]);
-            return;
+        $status = $payment['payment_status'];
+        $result = ['status' => $code === null ? strtolower($status) : $status,
+            'amount' => (int) $payment['amount'], 'expires_at' => (int) $payment['expires']];
+        if ($status === 'PAID') {
+            $result['receipt'] = '/pos/receipt?no_struk=' . rawurlencode($this->reference($token));
         }
-        Response::json(['status' => (int) $payment['expires'] < time() ? 'expired' : 'pending', 'amount' => (int) $payment['amount']]);
+        Response::json($result);
     }
 
-    public function pay(): void
+    public function pay(?string $code = null): void
     {
         header('Cache-Control: no-store');
         header('Referrer-Policy: no-referrer');
-        $token = (string) ($_GET['kode'] ?? '');
+        $token = $code ?? (string) ($_GET['kode'] ?? '');
         $payment = $this->find($token);
         if (!$payment) {
             Response::abort(404, 'Kode pembayaran simulasi tidak ditemukan.');
@@ -124,8 +150,8 @@ final class DemoQrisController
         }
 
         $reference = $this->reference($token);
-        $paid = Transaction::findWithDetails($reference) !== null;
-        $expired = !$paid && (int) $payment['expires'] < time();
+        $paid = $payment['payment_status'] === 'PAID';
+        $expired = $payment['payment_status'] === 'EXPIRED';
         $error = null;
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$expired && !$paid) {
             $csrf = $_POST['_csrf'] ?? null;
@@ -145,15 +171,18 @@ final class DemoQrisController
                 );
                 $paid = true;
             } catch (\Throwable $failure) {
-                $paid = Transaction::findWithDetails($reference) !== null;
-                if (!$paid) {
+                $status = $this->find($token)['payment_status'] ?? null;
+                $paid = $status === 'PAID';
+                $expired = $status === 'EXPIRED';
+                if (!$paid && !$expired) {
                     $error = $failure instanceof InvalidArgumentException ? $failure->getMessage() : 'Konfirmasi belum tersimpan. Coba lagi.';
                 }
             }
         }
 
         Response::view('pos/demo-pay', [
-            'token' => $token, 'amount' => $payment['amount'], 'csrf' => Session::csrfToken(),
+            'token' => $token, 'reference' => $reference,
+            'amount' => $payment['amount'], 'csrf' => Session::csrfToken(),
             'paid' => $paid, 'expired' => $expired, 'error' => $error,
         ], null);
     }

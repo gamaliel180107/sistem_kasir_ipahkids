@@ -33,6 +33,20 @@ class Router
         }
 
         $route = $this->routes[$method][$path] ?? null;
+        $arguments = [];
+        if ($route === null) {
+            foreach ($this->routes[$method] ?? [] as $template => $candidate) {
+                if (!str_contains($template, '{trx_code}')) {
+                    continue;
+                }
+                $pattern = str_replace('\\{trx_code\\}', '([a-f0-9]{24}|[a-f0-9]{32})', preg_quote($template, '~'));
+                if (preg_match("~^$pattern$~D", $path, $matches)) {
+                    $route = $candidate;
+                    $arguments = [$matches[1]];
+                    break;
+                }
+            }
+        }
         if ($route === null) {
             Response::abort(404, 'Halaman atau endpoint tidak ditemukan.');
             return;
@@ -51,6 +65,6 @@ class Router
 
         [$controllerClass, $action] = $route['handler'];
         $controller = new $controllerClass();
-        $controller->$action();
+        $controller->$action(...$arguments);
     }
 }

@@ -60,6 +60,9 @@ if (getenv('IPAH_QRIS_DEMO') === '1') {
     $router->get('/api/pos/qris-demo', [\App\Controllers\DemoQrisController::class, 'status'], [AuthMiddleware::class]);
     $router->get('/qris-bayar', [\App\Controllers\DemoQrisController::class, 'pay']);
     $router->post('/qris-bayar', [\App\Controllers\DemoQrisController::class, 'pay']);
+    $router->get('/simulasi-bayar/{trx_code}', [\App\Controllers\DemoQrisController::class, 'pay']);
+    $router->post('/simulasi-bayar/{trx_code}', [\App\Controllers\DemoQrisController::class, 'pay']);
+    $router->get('/api/transaksi/{trx_code}/status', [\App\Controllers\DemoQrisController::class, 'status'], [AuthMiddleware::class]);
 }
 
 // Master Barang (Khusus PEMILIK)
