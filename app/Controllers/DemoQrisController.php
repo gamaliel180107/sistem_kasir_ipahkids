@@ -20,8 +20,8 @@ final class DemoQrisController
     {
         $db = Database::getConnection();
         $db->exec('CREATE TABLE IF NOT EXISTS qris_demo (
-            token TEXT PRIMARY KEY, id_pengguna INTEGER NOT NULL,
-            items TEXT NOT NULL, amount INTEGER NOT NULL, expires INTEGER NOT NULL
+            token VARCHAR(32) NOT NULL PRIMARY KEY, id_pengguna INTEGER NOT NULL,
+            items TEXT NOT NULL, amount BIGINT NOT NULL, expires BIGINT NOT NULL
         )');
         return $db;
     }

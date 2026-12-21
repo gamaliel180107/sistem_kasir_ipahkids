@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS barang (
 -- 3. Tabel TRANSAKSI
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS transaksi (
-    no_struk VARCHAR(30) PRIMARY KEY,
+    no_struk VARCHAR(37) PRIMARY KEY,
     id_pengguna INT UNSIGNED NOT NULL,
     waktu_transaksi DATETIME NOT NULL,
     total_harga DECIMAL(12, 2) NOT NULL,
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS transaksi (
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS detail_transaksi (
     id_detail BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    no_struk VARCHAR(30) NOT NULL,
+    no_struk VARCHAR(37) NOT NULL,
     kode_barcode VARCHAR(50) NOT NULL,
     jumlah_beli INT NOT NULL,
     harga_satuan DECIMAL(12, 2) NOT NULL,

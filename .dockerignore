@@ -1,0 +1,5 @@
+.git
+.env
+.env.*
+storage
+public/assets/images/ipah-kids-qris.jpeg
