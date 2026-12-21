@@ -9,10 +9,11 @@
 <body class="app-theme">
   <main class="container" style="max-width: 28rem; padding-top: 2rem;">
     <section class="card" style="text-align:center;">
-      <img src="/assets/images/ipah-kids-login.jpeg" alt="Ipah Kids" width="64" height="64" style="border-radius:50%;">
+      <img src="/assets/images/ipah-kids-login.jpeg" alt="Ipah Kids" width="64" height="64"
+        style="object-fit:cover; clip-path:circle(46% at 50% 50.6%);">
       <h1 style="margin:.5rem 0;">Ipah Kids</h1>
       <p>TOTAL PEMBAYARAN</p>
-      <p style="overflow-wrap:anywhere;">Kode transaksi <strong><?= htmlspecialchars($reference) ?></strong></p>
+      <p>Kode transaksi <strong>DM-<?= htmlspecialchars(strtoupper(substr($token, -8))) ?></strong></p>
       <p style="font-size:1.5rem;"><strong>Rp <?= number_format((float) $amount, 0, ',', '.') ?></strong></p>
       <?php if ($paid): ?>
         <p class="alert alert-success">✓ TELAH SUKSES</p>

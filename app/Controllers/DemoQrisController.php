@@ -181,7 +181,7 @@ final class DemoQrisController
         }
 
         Response::view('pos/demo-pay', [
-            'token' => $token, 'reference' => $reference,
+            'token' => $token,
             'amount' => $payment['amount'], 'csrf' => Session::csrfToken(),
             'paid' => $paid, 'expired' => $expired, 'error' => $error,
         ], null);

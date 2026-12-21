@@ -122,6 +122,7 @@
   .pos-payment-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
   .pos-payment-choices .btn { flex: 1; white-space: nowrap; }
   .app-theme .pos-payment-choices .btn[aria-pressed="true"] { background: #397164; border-color: #9ad5ba; color: #fff; }
+  #demo-qris-image:not([hidden]) { display: block; width: min(100%, 200px); height: auto; margin-inline: auto; }
   .pos-workflow .pos-cart-card {
     align-self: stretch;
     display: flex;
@@ -326,9 +327,8 @@
         <?php if ($isQrisDemo): ?>
           <p><img src="/assets/images/qris-logo.svg" alt="QRIS" width="65" height="25"
             style="vertical-align:middle; background:#fff; border-radius:4px; padding:3px;">
-            <strong>Ipah Kids · Simulasi</strong></p>
+            <strong>Ipah Kids</strong></p>
           <p>Total tagihan <strong id="qris-amount">Rp 0</strong> <span id="demo-qris-countdown" hidden></span></p>
-          <p>Setelah QR dibuat, pindai dengan kamera HP.</p>
           <img id="demo-qris-image" alt="QR untuk membuka halaman pembayaran simulasi" width="200" height="200" hidden>
           <p id="demo-qris-status" role="status"></p>
         <?php else: ?>
