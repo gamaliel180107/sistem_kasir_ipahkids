@@ -146,7 +146,7 @@ class ReportExportService
                 $stream .= sprintf("q 53 0 0 53 %.2F %d cm\n", ($width - 53) / 2, $height - 65)
                     . "0.5 1 m 0.776 1 1 0.776 1 0.5 c 1 0.224 0.776 0 0.5 0 c "
                     . "0.224 0 0 0.224 0 0.5 c 0 0.776 0.224 1 0.5 1 c h W n\n"
-                    . "1.082 0 0 1.101 -0.041 -0.057 cm /Logo Do Q\n";
+                    . "1.130 0 0 1.150 -0.065 -0.067 cm /Logo Do Q\n";
             }
 
             $contentId = $nextId++;

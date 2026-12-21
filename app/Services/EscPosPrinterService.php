@@ -104,7 +104,7 @@ class EscPosPrinterService
         $out .= self::ESC . "a\x01";
         $out .= self::ESC . "E\x01" . $storeName . "\n" . self::ESC . "E\x00";
         if ($storeAddr !== '') {
-            $out .= $storeAddr . "\n";
+            $out .= wordwrap($storeAddr, self::LINE_WIDTH) . "\n";
         }
         if ($storePhone !== '') {
             $out .= $storePhone . "\n";
@@ -173,7 +173,7 @@ class EscPosPrinterService
         $storeName = $this->config['store_name'] ?? 'TOKO PAKAIAN IPAH KIDS';
         $lines = [
             $this->centerText($storeName),
-            $this->centerText($this->config['store_address'] ?? ''),
+            ...array_map($this->centerText(...), explode("\n", wordwrap($this->config['store_address'] ?? '', self::LINE_WIDTH))),
             $this->centerText($this->config['store_phone'] ?? ''),
             str_repeat('-', self::LINE_WIDTH),
             'No   : ' . $number,

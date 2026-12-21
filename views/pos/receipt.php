@@ -30,7 +30,7 @@
     width: 5rem;
     height: auto;
     margin: 0 auto .75rem;
-    clip-path: ellipse(46.2% 45.4% at 50% 50.6%);
+    clip-path: ellipse(44.2% 43.5% at 50% 50.6%);
   }
 
   .receipt-page-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }

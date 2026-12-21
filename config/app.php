@@ -4,8 +4,8 @@ declare(strict_types=1);
 return [
     'name' => 'Sistem Kasir Ipah Kids',
     'store_name' => 'TOKO PAKAIAN IPAH KIDS',
-    'store_address' => 'Jl. Raya Pasar Baru No. 42, Bandung',
-    'store_phone' => 'Telp: 0812-3456-7890',
+    'store_address' => 'Jl. Ramai - Krueng Geukuh, Kec. Dewantara, Kabupaten Aceh Utara, Aceh',
+    'store_phone' => 'Telp: 0852-6027-3773',
     'timezone' => 'Asia/Jakarta',
     'bank_transfer' => [
         'bank' => getenv('TRANSFER_BANK') ?: '',
