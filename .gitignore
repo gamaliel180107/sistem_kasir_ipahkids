@@ -1,0 +1,5 @@
+/storage/
+.env
+.env.*
+!.env.example
+/public/assets/images/ipah-kids-qris.jpeg

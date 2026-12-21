@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QRIS Simulasi · Ipah Kids</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="app-theme">
+  <main class="container" style="max-width: 28rem; padding-top: 2rem;">
+    <section class="card" style="text-align:center;">
+      <img src="/assets/images/ipah-kids-login.jpeg" alt="Ipah Kids" width="64" height="64" style="border-radius:50%;">
+      <h1 style="margin:.5rem 0;">Ipah Kids</h1>
+      <p>QRIS Simulasi · Demo tanpa uang sungguhan</p>
+      <p style="font-size:1.5rem;"><strong>Rp <?= number_format((float) $amount, 0, ',', '.') ?></strong></p>
+      <?php if ($paid): ?>
+        <p class="alert alert-success">✓ Lunas (Simulasi). Struk akan tampil di layar kasir.</p>
+      <?php elseif ($expired): ?>
+        <p class="alert alert-warning">Kode kedaluwarsa. Minta kasir membuat QR baru.</p>
+      <?php else: ?>
+        <?php if ($error): ?><p class="alert alert-error"><?= htmlspecialchars($error) ?></p><?php endif; ?>
+        <form method="post" action="/qris-bayar?kode=<?= rawurlencode($token) ?>">
+          <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf) ?>">
+          <button class="btn btn-success btn-block" type="submit">Konfirmasi Bayar (Simulasi)</button>
+        </form>
+      <?php endif; ?>
+    </section>
+  </main>
+</body>
+</html>
