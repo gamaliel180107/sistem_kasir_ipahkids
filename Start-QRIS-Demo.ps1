@@ -19,14 +19,7 @@ if ($Address -notmatch '^(?:\d{1,3}\.){3}\d{1,3}$' -or $Address -like '127.*') {
 
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    if (!(Test-Path -LiteralPath 'storage/qris-demo.sqlite') -and (Test-Path -LiteralPath 'storage/database.sqlite')) {
-        @"
-<?php
-`$db = new PDO('sqlite:storage/database.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-`$db->exec("VACUUM INTO 'storage/qris-demo.sqlite'");
-"@ | php
-        if ($LASTEXITCODE -ne 0) { throw 'Database demo tidak bisa disalin.' }
-    }
+    $env:DB_CONNECTION = 'mysql'
     $env:IPAH_QRIS_DEMO = '1'
     $env:IPAH_DEMO_ORIGIN = "http://$($Address):$Port"
     $env:PRINTER_DRIVER = 'file'

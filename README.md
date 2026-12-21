@@ -1,6 +1,6 @@
 # Sistem Kasir Penjualan Toko Pakaian (Ipah Kids)
 
-Aplikasi web Point of Sale (POS) berbasis **PHP 8+ MVC**. Database utama default memakai **MySQL** (`database/schema_mysql.sql`). Mode simulasi QRIS memakai **SQLite** yang terpisah.
+Aplikasi web Point of Sale (POS) berbasis **PHP 8+ MVC**. Mode kasir dan simulasi QRIS memakai koneksi database **MySQL** yang sama sesuai konfigurasi lingkungan. Skrip `Start-QRIS-Demo.ps1` memakai MySQL dan mencatat transaksi uji di database lokal yang dikonfigurasi.
 
 ## 1. Struktur Direktori
 - `config/` — Konfigurasi aplikasi (`app.php`) dan database (`database.php`).

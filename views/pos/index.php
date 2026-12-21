@@ -123,6 +123,16 @@
   .pos-payment-choices .btn { flex: 1; white-space: nowrap; }
   .app-theme .pos-payment-choices .btn[aria-pressed="true"] { background: #397164; border-color: #9ad5ba; color: #fff; }
   #demo-qris-image:not([hidden]) { display: block; width: min(100%, 200px); height: auto; margin-inline: auto; }
+  .pos-static-qr { width: min(100%, 224px); padding: 12px; margin-inline: auto; background: #fff; }
+  .pos-static-qr-crop { position: relative; aspect-ratio: 1; overflow: hidden; }
+  .pos-static-qr-crop img {
+    position: absolute;
+    width: 214.3%;
+    max-width: none;
+    height: auto;
+    left: -57.1%;
+    top: -125.7%;
+  }
   .pos-workflow .pos-cart-card {
     align-self: stretch;
     display: flex;
@@ -208,7 +218,6 @@
 <div id="pos-alert"></div>
 
 <?php $isFollowUp = $isFollowUp ?? false; $isQrisDemo = !$isFollowUp && getenv('IPAH_QRIS_DEMO') === '1'; ?>
-<?php if ($isQrisDemo): ?><p class="alert alert-warning">Mode demo · Semua transaksi masuk ke database simulasi.</p><?php endif; ?>
 <div class="pos-workflow">
   <?php if ($isFollowUp): ?>
     <section class="card pos-search">
@@ -324,24 +333,29 @@
         <?php endif; ?>
       </div>
       <div id="qris-panel" class="form-group" hidden>
-        <?php if ($isQrisDemo): ?>
           <p><img src="/assets/images/qris-logo.svg" alt="QRIS" width="65" height="25"
             style="vertical-align:middle; background:#fff; border-radius:4px; padding:3px;">
             <strong>Ipah Kids</strong></p>
           <p>Total tagihan <strong id="qris-amount">Rp 0</strong> <span id="demo-qris-countdown" hidden></span></p>
+        <?php if ($isQrisDemo): ?>
           <img id="demo-qris-image" alt="QR untuk membuka halaman pembayaran simulasi" width="200" height="200" hidden>
           <p id="demo-qris-status" role="status"></p>
         <?php else: ?>
+        <div id="static-qris-details" hidden>
         <?php
         $qrisImage = '/assets/images/ipah-kids-qris.jpeg';
         ?>
         <?php if (is_file(dirname(__DIR__, 2) . '/public' . $qrisImage)): ?>
-          <img src="<?= htmlspecialchars($qrisImage) ?>" alt="Kode QRIS Ipah Kids" style="display:block; width:min(100%, 420px); height:auto; margin:0 auto;">
-          <p style="text-align:center;">Jumlah bayar QRIS <strong id="qris-amount" aria-live="polite">Rp 0</strong></p>
+          <div class="pos-static-qr">
+            <div class="pos-static-qr-crop">
+              <img src="<?= htmlspecialchars($qrisImage) ?>" alt="Kode QRIS Ipah Kids">
+            </div>
+          </div>
           <p style="text-align:center;">Pindai kode dan masukkan jumlah tersebut di aplikasi pembayaran.</p>
         <?php else: ?>
           <p class="alert alert-warning">Kode QRIS toko belum tersedia.</p>
         <?php endif; ?>
+        </div>
         <?php endif; ?>
       </div>
 
@@ -706,8 +720,7 @@ function updatePaymentMethod() {
   document.getElementById('cash-payment').hidden = !cash;
   document.getElementById('transfer-panel').hidden = IS_FOLLOW_UP || method !== 'TRANSFER';
   document.getElementById('transfer-confirmed').checked = false;
-  document.getElementById('noncash-note').hidden = IS_FOLLOW_UP || IS_QRIS_DEMO || method !== 'QRIS';
-  if (IS_QRIS_DEMO) document.getElementById('btn-checkout').textContent = method === 'QRIS' ? 'Buat QR Pembayaran' : 'Simpan Pembayaran';
+  updateSummary();
 }
 
 document.querySelectorAll('.pos-payment-choices button').forEach(button => {
@@ -863,6 +876,15 @@ function updateSummary() {
   document.getElementById('transfer-amount').textContent = formatRp(total);
   const qrisAmount = document.getElementById('qris-amount');
   if (qrisAmount) qrisAmount.textContent = formatRp(total);
+  const staticQris = document.getElementById('static-qris-details');
+  const emptyPayment = cart.length === 0 || total <= 0;
+  const qrisSelected = document.getElementById('payment-method').value === 'QRIS';
+  if (staticQris) staticQris.hidden = emptyPayment;
+  document.getElementById('noncash-note').hidden = IS_FOLLOW_UP || IS_QRIS_DEMO || !qrisSelected || emptyPayment;
+  if (!IS_FOLLOW_UP) {
+    document.getElementById('btn-checkout').textContent = qrisSelected && (IS_QRIS_DEMO || emptyPayment)
+      ? 'Buat QR Pembayaran' : 'Simpan Pembayaran';
+  }
   document.getElementById('change-display').textContent = formatRp(change);
 }
 
